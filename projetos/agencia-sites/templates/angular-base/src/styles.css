@@ -1,0 +1,27 @@
+@import "tailwindcss";
+
+/* Design tokens do cliente: o agente "designer" define os valores em entregas/design.md
+   e o dev-frontend os aplica aqui. Valores abaixo são neutros (placeholder do template). */
+@theme {
+  --color-brand-50: #f5f7fa;
+  --color-brand-500: #2563eb;
+  --color-brand-600: #1d4ed8;
+  --color-brand-900: #0f172a;
+  --color-accent-500: #f59e0b;
+  --color-surface: #ffffff;
+  --color-ink: #0f172a;
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --radius-card: 1rem;
+}
+
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+body { @apply bg-surface text-ink font-sans antialiased; }
+
+/* Acessibilidade: foco visível */
+:focus-visible { outline: 3px solid var(--color-accent-500); outline-offset: 2px; }
+
+.skip-link { @apply sr-only; }
+.skip-link:focus { @apply not-sr-only fixed left-4 top-4 z-50 rounded bg-white px-4 py-2 shadow; }

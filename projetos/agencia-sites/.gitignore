@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.angular/
+target/
+.env
+.env.*
+*.pem
+*.key
+.netlify/
+.wrangler/
+.DS_Store

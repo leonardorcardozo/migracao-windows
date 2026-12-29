@@ -1,0 +1,4 @@
+# Alternativa Cloudflare Pages: wrangler pages deploy dist/__SLUG__/browser --project-name=__SLUG__
+name = "__SLUG__"
+pages_build_output_dir = "dist/__SLUG__/browser"
+compatibility_date = "2026-12-01"

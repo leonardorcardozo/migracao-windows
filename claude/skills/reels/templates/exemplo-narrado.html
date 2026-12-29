@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Reel</title>
+<!--
+  MODELO DE REEL (1080x1920, 9:16). Copie este arquivo para o projeto e edite.
+
+  Regras do motor (o render.mjs depende delas):
+  - Toda animação é CSS (@keyframes) com início marcado em style="--at:1.2s".
+    Nunca use setTimeout/setInterval/transition disparada por evento.
+  - Cenas: <section class="cena" data-de="0" data-ate="3.5">. Fora da janela ficam ocultas.
+  - Texto palavra por palavra: data-palavras="0.12" (intervalo entre palavras, em s).
+  - Contadores: <span data-conta="27000" data-de="2" data-ate="3.5"></span>.
+  - Duração total em window.REEL.duration.
+  - Abra no navegador para ver ao vivo; acrescente ?guias=1 para ver a zona segura.
+-->
+<style>
+  /* ===== MARCA DO PROJETO: troque só este bloco ===== */
+  :root{
+    --fundo:#0E1726; --texto:#F6F4EF; --destaque:#7C3AED; --destaque2:#22D3EE; --suave:#9AA3B2;
+    --fonte-titulo:'Montserrat', system-ui, sans-serif; --fonte-texto:'Montserrat', system-ui, sans-serif;
+    --gradiente:linear-gradient(90deg,#7C3AED,#3B82F6 55%,#22D3EE); --arroba:'@flowbyte.studio'; --azul:#3B82F6; --pedra:#5B6472;
+  }
+  @font-face{font-family:'Montserrat';font-weight:800;src:url(Montserrat-ExtraBold.ttf)}
+  @font-face{font-family:'Montserrat';font-weight:600 700;src:url(Montserrat-Bold.ttf)}
+  /* ================================================== */
+
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{width:1080px;height:1920px;overflow:hidden;background:var(--fundo)}
+  body{color:var(--texto);font-family:var(--fonte-texto);-webkit-font-smoothing:antialiased;position:relative}
+
+  /* Zona segura do Instagram: topo 220px, base 420px, lateral direita 140px ficam cobertas pela interface. */
+  .seguro{position:absolute;top:220px;bottom:420px;left:80px;right:140px;display:flex;flex-direction:column;justify-content:center;gap:40px}
+  body.guias .seguro{outline:4px dashed #f0f}
+
+  .cena{position:absolute;inset:0;visibility:hidden}
+  .cena.ativa{visibility:visible}
+
+  h1,.titulo{font-family:var(--fonte-titulo);font-weight:800;font-size:112px;line-height:1.02;letter-spacing:-.02em}
+  .grande{font-size:150px}
+  p,.texto{font-size:56px;line-height:1.25;font-weight:600}
+  .marca{color:var(--destaque)}
+  .faixa{display:inline-block;background:var(--destaque);color:var(--texto);padding:6px 22px;border-radius:14px}
+
+  /* ===== Animações (todas usam --at) ===== */
+  [style*="--at"],.palavra{animation-delay:var(--at,0s);animation-fill-mode:both;animation-duration:var(--dur,.6s);animation-timing-function:cubic-bezier(.2,.8,.2,1)}
+  .sobe{animation-name:sobe}           @keyframes sobe{from{opacity:0;transform:translateY(80px)}to{opacity:1;transform:none}}
+  .surge{animation-name:surge}         @keyframes surge{from{opacity:0}to{opacity:1}}
+  .zoom{animation-name:zoom}           @keyframes zoom{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
+  .soco{animation-name:soco;--dur:.45s} @keyframes soco{0%{opacity:0;transform:scale(1.6)}60%{opacity:1;transform:scale(.94)}100%{transform:none}}
+  .mascara{animation-name:mascara}     @keyframes mascara{from{clip-path:inset(-25% -5% 100% -5%);transform:translateY(40px)}to{clip-path:inset(-25% -5% -25% -5%);transform:none}}
+  .risca{animation-name:risca;background:linear-gradient(var(--destaque),var(--destaque)) no-repeat 0 100%/0% 32%;padding:0 6px}
+  @keyframes risca{to{background-size:100% 32%}}
+  .treme{animation-name:treme;--dur:.35s} @keyframes treme{0%,100%{transform:none}20%{transform:translate(-8px,4px)}40%{transform:translate(8px,-4px)}60%{transform:translate(-6px,-2px)}80%{transform:translate(6px,2px)}}
+  .palavra{display:inline-block;animation-name:sobe;--dur:.4s}
+
+  /* Barra de progresso: dá sensação de "falta pouco" e segura até o fim. */
+  .progresso{position:absolute;z-index:30;left:0;top:0;height:10px;background:var(--gradiente);transform-origin:left;animation:progresso linear both;animation-duration:var(--total)}
+  @keyframes progresso{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+
+  /* Grão leve: tira a cara de "digital demais". */
+  .grao{position:absolute;inset:-50%;pointer-events:none;opacity:.07;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");animation:grao 1s steps(6) infinite}
+  @keyframes grao{0%{transform:translate(0,0)}50%{transform:translate(-5%,3%)}100%{transform:translate(3%,-4%)}}
+
+  /* ===== Peças deste reel ===== */
+  .num{font-size:44px;font-weight:800;color:var(--destaque2);letter-spacing:.08em}
+  .card{background:#F6F4EF;color:#0E1726;border-radius:36px;padding:40px;box-shadow:0 40px 80px rgba(0,0,0,.45)}
+  .card .linha{height:26px;border-radius:13px;background:#E4E0D6;margin-top:18px}
+  .fotos{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:26px}
+  .fotos i{display:block;aspect-ratio:1;border-radius:18px;background:linear-gradient(135deg,#7C3AED,#3B82F6 60%,#22D3EE)}
+  .fotos i.vazio{background:#E4E0D6}
+  .estrelas{font-size:56px;color:#F5B400;letter-spacing:6px}
+  .balao{background:#ECE8FF;border-radius:24px 24px 24px 6px;padding:24px 28px;font-size:38px;font-weight:600;margin-top:22px}
+  .balao b{color:#7C3AED}
+  .tel{width:520px;height:900px;border-radius:70px;border:14px solid #1E293B;background:#F6F4EF;margin:0 auto;position:relative;overflow:hidden}
+  .tel .topo{height:300px;background:linear-gradient(135deg,#0E1726,#3B2A7A)}
+  .tel .bt{position:absolute;left:36px;right:36px;bottom:70px;height:120px;border-radius:60px;background:#22C55E;color:#fff;font-size:36px;white-space:nowrap;font-weight:800;display:flex;align-items:center;justify-content:center}
+  .pulsa{animation-name:pulsa;--dur:1.2s;animation-iteration-count:3} @keyframes pulsa{0%,100%{transform:scale(1);box-shadow:0 0 0 0 rgba(34,197,94,.6)}50%{transform:scale(1.06);box-shadow:0 0 0 40px rgba(34,197,94,0)}}
+  .wipe{position:absolute;inset:0;background:var(--destaque);transform:translateX(-100%);animation:wipe .5s cubic-bezier(.7,0,.3,1) both;animation-delay:var(--at)}
+  @keyframes wipe{0%{transform:translateX(-100%)}50%{transform:translateX(0)}100%{transform:translateX(100%)}}
+  .simbolo{width:150px;height:150px}
+  .arroba{font-size:44px;font-weight:700;color:var(--suave)}
+  .glow{text-shadow:0 0 40px rgba(124,58,237,.55)}
+
+  /* ===== ASSINATURA DE MARCA (anti-plágio): fica no vídeo inteiro ===== */
+  /* 1) Selo fixo: logo + @ no canto de cima, dentro da zona segura. */
+  .assinatura{position:absolute;z-index:20;top:232px;left:80px;display:flex;align-items:center;gap:16px;
+    font:700 34px var(--fonte-titulo);color:var(--texto);opacity:.95;
+    padding:10px 22px 10px 12px;border-radius:999px;background:rgba(255,255,255,.07);backdrop-filter:blur(6px)}
+  .assinatura img{width:56px;height:56px}
+  /* 2) Marca-d'água que anda: troca de canto a cada trecho; quem corta um canto não tira a marca. */
+  .selo{position:absolute;z-index:20;font:700 30px var(--fonte-titulo);color:var(--texto);opacity:.38;white-space:nowrap;
+    animation:selo var(--total) steps(1) both}
+  @keyframes selo{0%{left:80px;top:1440px}25%{left:600px;top:1440px}50%{left:80px;top:1440px}75%{left:600px;top:1440px}100%{left:600px;top:1440px}}
+  /* 3) Símbolo gigante e quase transparente ao fundo, derivando devagar. */
+  .simbolo-fundo{position:absolute;z-index:0;width:1500px;height:1500px;right:-520px;top:360px;opacity:.07;
+    animation:deriva var(--total) linear both}
+  @keyframes deriva{from{transform:rotate(-10deg) translateY(60px)}to{transform:rotate(6deg) translateY(-60px)}}
+  /* 4) Fio de cor da marca no rodapé da zona segura. */
+  .fio{position:absolute;z-index:1;left:80px;right:140px;top:1500px;height:6px;border-radius:3px;background:var(--gradiente);opacity:.8}
+  .cena{z-index:2}
+  /* 5) Cartão final: símbolo animado + nome + site. */
+  .assina-final{display:flex;align-items:center;gap:28px}
+  .assina-final img{width:170px;height:170px}
+  .assina-final b{display:block;font:800 64px var(--fonte-titulo)}
+  .assina-final span{display:block;font:700 34px var(--fonte-titulo);color:var(--suave)}
+  .gira{animation-name:gira;--dur:.9s} @keyframes gira{from{opacity:0;transform:rotate(-120deg) scale(.4)}to{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+<div class="progresso"></div>
+<img class="simbolo-fundo" src="logo.svg" alt="">
+<div class="fio"></div>
+<div class="assinatura"><img src="logo.svg" alt=""><span>@flowbyte.studio</span></div>
+<div class="selo">@flowbyte.studio</div>
+
+<!-- 1 · GANCHO -->
+<section class="cena" data-diz="*" data-de="0.0" data-ate="6.02">
+  <div class="seguro">
+    <h1 class="grande"><span class="soco" data-rel="0.0" style="--at:0s;display:block">O paciente</span><span class="soco" data-diz="escolheu" style="--at:1.25s;display:block">escolheu</span><span class="soco marca glow" data-diz="outra" style="--at:1.69s;display:block">outra clínica.</span></h1>
+    <p class="sobe" data-diz="e-0.1" style="--at:2.25s">E decidiu no Google, <span class="risca" data-diz="5" style="--at:4.79s">em 5 segundos.</span></p>
+  </div>
+</section>
+
+<!-- 2 · PROMESSA + LAÇO ABERTO -->
+<section class="cena" data-diz="foram" data-de="6.02" data-ate="10.96">
+  <div class="seguro">
+    <h1 class="mascara" data-rel="0.05" style="--at:6.07s">3 coisas que ele <span class="marca">olhou</span></h1>
+    <p class="sobe" data-diz="terceira-0.1" style="--at:8.47s">A terceira quase ninguém arruma.</p>
+  </div>
+</section>
+
+<!-- 3 · ITEM 1 -->
+<section class="cena" data-diz="um" data-de="10.96" data-ate="13.56">
+  <div class="seguro">
+    <p class="num sobe" data-rel="0.05" style="--at:11.01s">1 / 3</p>
+    <h1 class="mascara" data-rel="0.1" style="--at:11.06s">Fotos reais</h1>
+    <div class="card zoom" data-rel="0.6" style="--at:11.56s">
+      <div class="linha" style="width:60%;margin:0;height:34px;background:#0E1726"></div>
+      <div class="linha" style="width:40%"></div>
+      <div class="fotos">
+        <i class="vazio"></i><i class="vazio"></i><i class="vazio"></i>
+      </div>
+      <div class="fotos" style="margin-top:-262px;position:relative">
+        <i class="zoom" data-rel="1.5" style="--at:12.46s"></i><i class="zoom" data-rel="1.75" style="--at:12.71s"></i><i class="zoom" data-rel="2.0" style="--at:12.96s"></i>
+      </div>
+    </div>
+    <p class="sobe" data-rel="2.4" style="--at:13.36s">Da recepção, da equipe, da sala.</p>
+  </div>
+</section>
+
+<!-- 4 · ITEM 2 -->
+<section class="cena" data-diz="dois" data-de="13.56" data-ate="17.4">
+  <div class="wipe" data-rel="-0.25" style="--at:13.31s"></div>
+  <div class="seguro">
+    <p class="num sobe" data-rel="0.05" style="--at:13.61s">2 / 3</p>
+    <h1 class="mascara" data-rel="0.1" style="--at:13.66s">Avaliações respondidas</h1>
+    <div class="card zoom" data-rel="0.6" style="--at:14.16s">
+      <div class="estrelas">★★★★★</div>
+      <div class="linha" style="width:90%"></div><div class="linha" style="width:70%"></div>
+      <div class="balao sobe" data-rel="1.6" style="--at:15.16s"><b>Resposta:</b> Obrigado pelo retorno! Ficamos felizes em atender você.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 5 · ITEM 3 (o que ninguém arruma) -->
+<section class="cena" data-diz="tres" data-de="17.4" data-ate="21.14">
+  <div class="wipe" data-rel="-0.25" style="--at:17.15s"></div>
+  <div class="seguro" style="gap:30px">
+    <p class="num sobe" data-rel="0.05" style="--at:17.45s">3 / 3</p>
+    <h1 class="mascara" data-rel="0.1" style="--at:17.5s;font-size:96px">Um site que chama no <span class="marca">WhatsApp</span></h1>
+    <div class="tel sobe" data-rel="0.7" style="--at:18.1s;height:620px;width:560px">
+      <div class="topo" style="height:220px"></div>
+      <div class="linha" style="width:70%;margin:30px 30px 0;height:24px;border-radius:12px;background:#E4E0D6"></div>
+      <div class="bt soco" data-rel="1.7" style="--at:19.1s;bottom:50px;height:104px">Agendar no WhatsApp</div>
+    </div>
+  </div>
+</section>
+
+<!-- 6 · CTA -->
+<section class="cena" data-diz="quer" data-de="21.14" data-ate="27.5">
+  <div class="seguro" style="align-items:flex-start">
+    <p class="sobe texto" data-rel="0.05" style="--at:21.19s">Checklist com os 10 itens:</p>
+    <h1 class="grande"><span class="zoom" data-rel="0.4" style="--at:21.54s;display:inline-block">Comente</span><br><span class="faixa soco" data-diz="google" style="--at:23.87s">GOOGLE</span></h1>
+    <p class="sobe" data-rel="1.5" style="--at:22.64s">que eu te mando no Direct.</p>
+    <div class="assina-final" style="margin-top:40px"><img class="gira" src="logo.svg" alt="" data-rel="2.0" style="--at:23.14s"><div class="sobe" data-rel="2.3" style="--at:23.44s"><b>Flowbyte Studio</b><span>flowbyte-studio.netlify.app</span></div></div>
+  </div>
+</section>
+
+<div class="grao"></div>
+
+<script>
+window.REEL = { duration: 27.5 };
+
+(() => {
+  const total = window.REEL.duration;
+  document.documentElement.style.setProperty('--total', total + 's');
+  if (new URLSearchParams(location.search).has('guias')) document.body.classList.add('guias');
+
+  // Texto palavra por palavra.
+  for (const el of document.querySelectorAll('[data-palavras]')) {
+    const passo = parseFloat(el.dataset.palavras) || 0.12;
+    const inicio = parseFloat(getComputedStyle(el).getPropertyValue('--at')) || 0;
+    el.style.removeProperty('--at');
+    el.innerHTML = el.textContent.trim().split(/\s+/).map((w, i) =>
+      `<span class="palavra" style="--at:${(inicio + i * passo).toFixed(2)}s">${w}</span>`).join(' ');
+  }
+
+  const cenas = [...document.querySelectorAll('.cena')];
+  const contas = [...document.querySelectorAll('[data-conta]')];
+  const fmt = new Intl.NumberFormat('pt-BR');
+  const ease = (x) => 1 - Math.pow(1 - x, 3);
+
+  window.REEL.seek = (t) => {
+    for (const c of cenas) c.classList.toggle('ativa', t >= +c.dataset.de && t < +c.dataset.ate);
+    for (const n of contas) {
+      const k = Math.min(1, Math.max(0, (t - +n.dataset.de) / (+n.dataset.ate - +n.dataset.de)));
+      n.textContent = fmt.format(Math.round(+n.dataset.conta * ease(k)));
+    }
+  };
+
+  // Prévia ao vivo no navegador (o render.mjs desliga isto ao definir window.__seek).
+  const t0 = performance.now();
+  const loop = () => {
+    if (window.__seek) return;
+    const t = ((performance.now() - t0) / 1000) % total;
+    for (const a of document.getAnimations()) a.currentTime = t * 1000;
+    window.REEL.seek(t);
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
